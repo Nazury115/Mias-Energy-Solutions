@@ -1,6 +1,7 @@
 export const business = {
   name: "Mias Energy Solutions", location: "Lusaka, Zambia",
   description: "Water, electrical and renewable energy solutions in Lusaka, Zambia. Explore pumps, irrigation, water treatment, control panels and solar installations.",
+  coverage: "Lusaka is our base for faster response. Projects elsewhere in Zambia are arranged with the customer and may require several days of coordination and travel. Confirm availability directly before planning a visit.",
   contacts: { phone: "+260977747285", whatsapp: "+260977747285", email: "imasauso@gmail.com" },
   phoneDisplay: "+260 977 747 285", director: "Israel Masauso",
 } as const;

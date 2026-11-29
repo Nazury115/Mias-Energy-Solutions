@@ -77,13 +77,15 @@ export async function acceptInquiry(viewer: Viewer, reference: string, input: Jo
   return result.reference;
 }
 
-export async function listJobs(viewer: Viewer, query = "", stage = "") {
+export async function listJobs(viewer: Viewer, query = "", stage = "", { reference, limit }: { reference?: string; limit?: number } = {}) {
   const db = await getDb();
   const filters = [];
   filters.push(jobAccess(viewer));
+  if (reference) filters.push(eq(jobs.reference, cleanReference(reference)));
   if (Object.hasOwn(jobStages, stage)) filters.push(eq(jobs.stage, stage));
   if (query.trim()) filters.push(or(sql`strpos(lower(${jobs.reference}), ${query.trim().toLowerCase()}) > 0`, sql`strpos(lower(${jobs.scope}), ${query.trim().toLowerCase()}) > 0`)!);
-  return db.select({ reference: jobs.reference, scope: jobs.scope, stage: jobs.stage, nextStep: jobs.nextStep, updatedAt: jobs.updatedAt }).from(jobs).where(and(...filters)).orderBy(desc(jobs.updatedAt));
+  const result = db.select({ reference: jobs.reference, scope: jobs.scope, stage: jobs.stage, nextStep: jobs.nextStep, updatedAt: jobs.updatedAt }).from(jobs).where(and(...filters)).orderBy(desc(jobs.updatedAt));
+  return limit === undefined ? result : result.limit(limit);
 }
 
 /** The SQL filter excludes other jobs before their data is selected. */

@@ -43,14 +43,30 @@ export async function saveDocumentSettings(viewer:Viewer,version:number,data:Doc
   });
 }
 
-export async function documentList(viewer:Viewer,reference?:string) {
-  return (await getDb()).select({id:commercialDocuments.id,reference:commercialDocuments.reference,kind:commercialDocuments.kind,status:commercialDocuments.status,
+const visibleDocuments = (viewer: Viewer) => and(jobAccess(viewer),
+  viewer.role === "customer" ? inArray(commercialDocuments.status, issuedDocumentStates) : undefined);
+
+const documentSummary = {
+    reference:commercialDocuments.reference,kind:commercialDocuments.kind,status:commercialDocuments.status,
     issueDate: sql<string | null>`${commercialDocuments.snapshot}->>'date'`,
     total: sql<string | null>`${commercialDocuments.snapshot}->'totals'->>'total'`,
-    jobReference:jobs.reference,customer:sql<string>`${commercialDocuments.draft}->>'customer'`}).from(commercialDocuments)
-    .innerJoin(jobs,eq(jobs.id,commercialDocuments.jobId)).where(and(jobAccess(viewer),
-      viewer.role==="customer"?inArray(commercialDocuments.status,issuedDocumentStates):undefined,reference?eq(jobs.reference,reference):undefined))
+    jobReference:jobs.reference,
+};
+
+export async function documentList(viewer:Viewer,reference?:string) {
+  return (await getDb()).select({id:commercialDocuments.id,...documentSummary,
+    customer:sql<string>`${commercialDocuments.draft}->>'customer'`}).from(commercialDocuments)
+    .innerJoin(jobs,eq(jobs.id,commercialDocuments.jobId)).where(and(visibleDocuments(viewer), reference?eq(jobs.reference,reference):undefined))
     .orderBy(desc(commercialDocuments.createdAt));
+}
+
+export async function customerDocumentSummaries(viewer: Viewer, reference: string, limit: number) {
+  const filter = reference.startsWith("JOB-") ? eq(jobs.reference, reference)
+    : reference ? eq(commercialDocuments.reference, reference) : undefined;
+  return (await getDb()).select(documentSummary).from(commercialDocuments)
+    .innerJoin(jobs, eq(jobs.id, commercialDocuments.jobId))
+    .where(and(visibleDocuments({ ...viewer, role: "customer" }), filter))
+    .orderBy(desc(commercialDocuments.createdAt)).limit(limit);
 }
 
 export async function readCommercialDocument(viewer:Viewer,id:string) {
@@ -59,8 +75,7 @@ export async function readCommercialDocument(viewer:Viewer,id:string) {
   const {pdf: _pdf,xlsx: _xlsx,...columns}=getTableColumns(commercialDocuments);
   void _pdf; void _xlsx;
   const [row]=await (await getDb()).select({document:columns,jobReference:jobs.reference}).from(commercialDocuments)
-    .innerJoin(jobs,eq(jobs.id,commercialDocuments.jobId)).where(and(eq(commercialDocuments.id,id),jobAccess(viewer),
-      viewer.role==="customer"?inArray(commercialDocuments.status,issuedDocumentStates):undefined));
+    .innerJoin(jobs,eq(jobs.id,commercialDocuments.jobId)).where(and(eq(commercialDocuments.id,id),visibleDocuments(viewer)));
   if(!row)notFound();
   return row;
 }

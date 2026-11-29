@@ -2,6 +2,18 @@
 
 Newest first. Each entry records what changed, where, and why, so work can continue in any tool (Claude, ChatGPT/Codex) or folder. For what is still to build, see [the feature backlog](docs/plans/feature-backlog.md).
 
+## Customer AI assistant, 23 November 2026
+
+Ask Mias now defaults to DeepSeek Flash using `DEEPSEEK_API_KEY`. OpenAI is selectable with `MIAS_AI_PROVIDER=openai`. Each message and its lookups use the selected provider.
+
+**Ask Mias** is now a site-wide chat. Visitors can ask about services, sectors, contact details and verified case studies. Signed-in customers can also ask about their own portal records. Opening chat from a job page gives it that job’s reference for follow-up questions. The assistant applies the session’s permissions and refreshes the facts on every message.
+
+Added **Ask Mias** to My account. It uses the OpenAI SDK on the server and the portal’s existing access checks for submitted inquiry summaries, linked jobs, progress updates and issued documents. The assistant also uses approved service content. Instructions live in `src/server/assistant-rules.ts`. The feature shows an unavailable state until the selected provider has an API key.
+
+When OpenAI is selected, Ask Mias attempts GPT‑6.1 Terra by default and uses GPT‑5.4 mini for the question if OpenAI reports that the default model is unavailable. `OPENAI_MODEL` selects a specific model for the project.
+
+Verification on 29 November: TypeScript, the production build, 10 mocked assistant checks, 193 unit tests and the Ask Mias browser check passed. Across reruns, 125 of 126 browser checks passed; the mobile-preview check also fails on the previous commit. Job-specific questions from a job page are not browser-tested. See the [verification record](docs/testing/customer-ai-assistant.md).
+
 ## Gwembe project and homepage partners, 14 November 2026
 
 Added the completed booster-pump installation in Gwembe with seven supplied photographs. The coverage map now draws on the confirmed Southern Province project. Added KSB, Western Water, Miombo Water and Davis & Shirtliff to the homepage logo strip.

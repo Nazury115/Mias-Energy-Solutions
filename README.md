@@ -111,6 +111,21 @@ pnpm start
 
 Stop the development server first if you want to run `pnpm start` on the same port. For ordinary editing, keep using `pnpm dev`.
 
+### Try Ask Mias locally
+
+1. Run `pnpm install --frozen-lockfile --ignore-scripts` if you have not installed the assistant dependencies yet.
+2. Set `DEEPSEEK_API_KEY` in the Git-ignored `.env` at the project root, then start or restart the site. An empty key for the selected provider leaves the assistant unavailable.
+3. Open **Ask Mias** in the lower-right corner of any page and try “Do you install borehole pumps?” Follow up with a related question in the same conversation.
+4. Sign in with a customer account to ask about your inquiries, jobs or issued documents. From one of your job pages, open **Ask Mias** and try “What’s the next step for this job?” The full-page chat is also available under **My account**.
+
+If you need a local customer account, sign up and open the confirmation link from `/dev/inbox`.
+
+Ask Mias defaults to DeepSeek Flash (`deepseek-flash`). Set `DEEPSEEK_MODEL` in `.env` to choose another compatible DeepSeek model. [DeepSeek Responses API](https://api-docs.deepseek.com/guides/responses_api/)
+
+To use OpenAI, set `MIAS_AI_PROVIDER=openai` and add a working `OPENAI_API_KEY` in `.env`, then restart the site. OpenAI defaults to `gpt-6.1-terra` and tries `gpt-5.4-mini` if the default returns `model_not_found`. `OPENAI_MODEL` selects a specific model. Choose models that support Responses API function calling and structured outputs. [OpenAI model catalog](https://developers.openai.com/api/docs/models)
+
+Edit the assistant instructions in [src/server/assistant-rules.ts](src/server/assistant-rules.ts). Public company and service information comes from [src/content/site.ts](src/content/site.ts) and verified case studies come from the public project catalog. Asking sends the message and relevant information to the configured AI provider. The site limits how many messages each visitor network or customer account can send per minute. Run `pnpm test:assistant` to verify both providers with a mock transport and an in-memory database.
+
 ## Run the tests
 
 ```powershell

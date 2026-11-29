@@ -139,10 +139,12 @@ export async function listCustomerNotifications(limit = 150) {
 }
 
 /** Inquiries a signed-in customer sent while signed in (CUST-01). */
-export async function inquiriesForUser(userId: string) {
+export async function inquiriesForUser(userId: string, { reference, limit }: { reference?: string; limit?: number } = {}) {
   const db = await getDb();
-  return db.select({ reference: inquiries.reference, service: inquiries.service, createdAt: inquiries.createdAt }).from(inquiries)
-    .where(eq(inquiries.userId, userId)).orderBy(desc(inquiries.createdAt));
+  const query = db.select({ reference: inquiries.reference, service: inquiries.service, createdAt: inquiries.createdAt }).from(inquiries)
+    .where(and(eq(inquiries.userId, userId), reference ? eq(inquiries.reference, reference) : undefined))
+    .orderBy(desc(inquiries.createdAt));
+  return limit === undefined ? query : query.limit(limit);
 }
 
 /** Staff search by reference, name, phone or email (STAFF-01). Plain substring matching: no wildcards to escape. */

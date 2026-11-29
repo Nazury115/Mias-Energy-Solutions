@@ -12,6 +12,7 @@
     "build": "next build --webpack",
     "start": "next start --hostname 127.0.0.1",
     "typecheck": "tsc --noEmit",
+    "test:assistant": "node --test tests/check-ai-assistant.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node scripts/db.mjs migrate",
     "inquiry:delete": "node scripts/db.mjs delete",
@@ -22,9 +23,11 @@
     "better-auth": "1.7.12",
     "drizzle-orm": "0.45.4",
     "next": "16.4.1",
+    "openai": "7.62.0",
     "pdf-lib": "1.17.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "server-only": "0.0.1",
     "sharp": "0.35.5"
   },
   "devDependencies": {

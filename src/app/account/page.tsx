@@ -32,6 +32,7 @@ export default async function Account() {
   return <main id="main-content" className="account-page" tabIndex={-1}><div className="account-shell customer-account">
     <h1>My account</h1>
     <p>Signed in as <strong>{viewer.name}</strong> ({viewer.email}){viewer.phone ? ` · ${displayPhone(viewer.phone)}` : ""}.</p>
+    {viewer.role === "customer" && <p><a className="inline-link" href="/account/assistant">Ask Mias</a></p>}
     {viewer.role !== "customer" && <p><a className="inline-link" href="/staff">Go to the company workspace</a></p>}
 
     {!ownJobs.length && inquiries}

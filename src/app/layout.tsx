@@ -4,6 +4,7 @@ import { pageMetadata, siteUrl } from "@/lib/site-metadata";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { RevealOnScroll } from "@/components/reveal-on-scroll";
+import { AskMias } from "@/components/ask-mias";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -20,6 +21,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <SiteHeader />
         {children}
         <SiteFooter />
+        <AskMias />
         <RevealOnScroll />
       </body>
     </html>
