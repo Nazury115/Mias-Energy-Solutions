@@ -9,6 +9,7 @@ import { requireViewer } from "@/server/session";
 import { acceptInquiry, addJobMessage, cancelCustomerInvitation, inviteJobCustomer, JobProblem, jobNotifications, reviewInquiry, revokeCustomer, updateJob } from "@/server/jobs";
 import { deliverRows, type Simulation } from "@/server/mail/outbox";
 import { setUpdateStyle, UpdateProblem } from "@/server/job-updates";
+import { recordAssistedSave } from "@/server/staff-assistant";
 
 export type JobFormState = { status: "idle" } | { status: "done"; message: string; baseVersion?: number } | { status: "error"; message: string; values?: Record<string, string>; baseVersion?: number };
 const read = (form: FormData, name: string) => typeof form.get(name) === "string" ? String(form.get(name)).slice(0, 4000) : "";
@@ -49,12 +50,20 @@ export async function reviewRequest(_previous: JobFormState, form: FormData): Pr
 }
 export async function saveJob(_previous: JobFormState, form: FormData): Promise<JobFormState> {
   const viewer = await requireViewer(["staff", "owner"], "/staff/jobs");
-  try { const reference = read(form, "reference"); await updateJob(viewer, reference, { ...details(form), stage: read(form, "stage") }); return done(reference, "Job updated.", version(form) + 1); }
+  try {
+    const reference = read(form, "reference"); await updateJob(viewer, reference, { ...details(form), stage: read(form, "stage") });
+    if (read(form, "assisted") === "yes") await recordAssistedSave(viewer, reference, "job change");
+    return done(reference, "Job updated.", version(form) + 1);
+  }
   catch (error) { return failed(error, form); }
 }
 export async function staffMessage(_previous: JobFormState, form: FormData): Promise<JobFormState> {
   const viewer = await requireViewer(["staff", "owner"], "/staff/jobs");
-  try { const reference = read(form, "reference"), kind = read(form, "kind"); await addJobMessage(viewer, reference, read(form, "body"), kind, read(form, "eventKey")); return done(reference, kind === "note" ? "Private note saved." : "Customer update saved."); }
+  try {
+    const reference = read(form, "reference"), kind = read(form, "kind"); await addJobMessage(viewer, reference, read(form, "body"), kind, read(form, "eventKey"));
+    if (read(form, "assisted") === "yes" && kind !== "note") await recordAssistedSave(viewer, reference, kind === "message" ? "customer message" : "customer update");
+    return done(reference, kind === "note" ? "Private note saved." : "Customer update saved.");
+  }
   catch (error) { return failed(error, form); }
 }
 export async function inviteCustomer(_previous: JobFormState, form: FormData): Promise<JobFormState> {

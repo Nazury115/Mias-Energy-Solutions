@@ -13,7 +13,8 @@ export function AskMias() {
   const launcher = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
-  const jobReference = /^\/account\/jobs\/(JOB-[A-Z0-9-]{1,76})\/?$/i.exec(pathname)?.[1];
+  const jobReference = /^\/(?:account|staff)\/jobs\/(JOB-[A-Z0-9-]{1,76})\/?$/i.exec(pathname)?.[1];
+  const staffMode = pathname === "/staff" || pathname.startsWith("/staff/");
 
   useEffect(() => {
     dialog.current?.close();
@@ -38,10 +39,10 @@ export function AskMias() {
       onClose={() => { setOpen(false); launcher.current?.focus(); }}>
       <header className="assistant-dialog-header">
         <span className="assistant-avatar"><AskMiasIcon /></span>
-        <div><h2 id="ask-mias-title">Ask Mias</h2><p>AI assistant · not a person</p></div>
+        <div><h2 id="ask-mias-title">Ask Mias</h2><p>{staffMode ? "Staff mode · drafts are never saved for you" : "AI assistant · not a person"}</p></div>
         <button type="button" onClick={() => dialog.current?.close()} aria-label="Close Ask Mias">×</button>
       </header>
-      {open && <AssistantForm jobReference={jobReference} />}
+      {open && <AssistantForm jobReference={jobReference} staffMode={staffMode} />}
     </dialog>
   </>;
 }

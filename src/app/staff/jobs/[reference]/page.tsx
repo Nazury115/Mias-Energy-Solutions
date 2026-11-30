@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { WorkspaceHeader } from "@/components/workspace-header";
 import { CancelCustomerInviteForm, ChatReplyForm, CustomerInviteForm, JobMessageForm, JobWorkflowForm, RetryJobNotificationsForm, RevokeAccessForm, UpdateStyleForm } from "@/components/job-forms";
 import { JobSeen } from "@/components/job-seen";
+import { StaffDraftAdopter } from "@/components/staff-draft-adopter";
 import { JobFiles } from "@/components/job-files";
 import { JobDocuments } from "@/components/job-documents";
 import { JobSolarPlan } from "@/components/job-solar-plan";
@@ -25,6 +26,7 @@ export default async function StaffJob({ params, searchParams }: { params: Promi
   const notice = (await searchParams).notice;
   return <main id="main-content" className="site-container workspace" tabIndex={-1}>
     <WorkspaceHeader viewer={viewer} title={job.reference} current="jobs" />
+    <StaffDraftAdopter reference={job.reference} />
     <JobSeen reference={job.reference} portal="staff" marker={`${thread.length}:${thread.at(-1)?.id ?? ""}`} />
     {(notice === "access-revoked" || notice === "invitation-cancelled") && <p role="status" className="form-success">{notice === "access-revoked" ? "Customer access revoked." : "Invitation cancelled."}</p>}
     {notice === "file-removed" && <p role="status" className="form-success">File removed.</p>}

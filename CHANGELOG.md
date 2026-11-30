@@ -2,6 +2,19 @@
 
 Newest first. Each entry records what changed, where, and why, so work can continue in any tool (Claude, ChatGPT/Codex) or folder. For what is still to build, see [the feature backlog](docs/plans/feature-backlog.md).
 
+## Ask Mias in the company workspace, 30 November 2026
+
+Following the [approved spec](specs/staff-ai-assistant.md), Ask Mias switches to **staff mode** inside `/staff` for staff and Owner sessions.
+
+- **Summaries** across jobs (stage, next step, new customer activity), recent customer-visible activity and customer messages, inquiries and documents. Private notes are read only for one named job when asked.
+- **Drafts** of a customer update, a message to the customer, or a job change (stage, next step, agreed work, reason). The AI checks the job and stage, then hands back a draft with **Open in job form to check**. The job page fills the existing form and shows "Drafted by Ask Mias — check before saving".
+- **Nothing is saved, sent or changed until staff press the normal button.** All existing checks still apply. Saves that started from a draft are recorded in the audit log as "drafted with Ask Mias".
+- Customers and visitors never get staff mode, even if a request asks for it.
+- Project stories and quotation drafts come next, in the approved order.
+- Also corrected the Customer update hint: updates are now emailed according to the job's Customer emails setting.
+
+Verified: 14 mocked assistant checks (staff summaries, private-note scope, drafts without database writes, invalid stages, customer and visitor exclusion), a browser journey for draft hand-off (update and job change filled, nothing saved until **Update job**, other jobs' drafts ignored), 194 unit tests, TypeScript, and the job and conversation suites (16 passed; six reran on a fresh server after the test server's memory restart).
+
 ## Customers and partners strip refresh, 30 November 2026
 
 The homepage strip now follows the [approved spec](specs/customer-logo-strip.md):

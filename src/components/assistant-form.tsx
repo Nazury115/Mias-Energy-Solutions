@@ -4,7 +4,17 @@ import { useEffect, useId, useRef, useState, useTransition } from "react";
 import type { FormEvent } from "react";
 import { askAssistant, loadAssistant, startNewConversation } from "@/app/assistant-actions";
 
-type Turn = { question: string; answer: string; signed?: { question: string; answer: string; issuedAt: number; signature: string } };
+type Draft = { action: "customer-update" | "customer-message" | "job-change"; reference: string; body?: string; stage?: string; nextStep?: string; scope?: string; reason?: string };
+type Turn = { question: string; answer: string; signed?: { question: string; answer: string; issuedAt: number; signature: string }; drafts?: Draft[] };
+const draftLabels = { "customer-update": "Customer update", "customer-message": "Message to customer", "job-change": "Job change" };
+
+/** Hands a draft to the job page, which fills the matching form for review (STAFF-AI-3, STAFF-AI-4). Nothing is saved here. */
+function openDraft(draft: Draft) {
+  try { sessionStorage.setItem("mias-staff-draft", JSON.stringify({ ...draft, at: Date.now() })); } catch { return; }
+  const target = `/staff/jobs/${draft.reference}`;
+  if (location.pathname === target) window.dispatchEvent(new Event("mias:staff-draft"));
+  else location.assign(`${target}#ask-mias-draft`);
+}
 // A visitor's conversation lives only in this browser tab (ASK-M5); signed-in conversations are saved to the account.
 const visitorKey = "mias-ask-visitor";
 
@@ -21,7 +31,7 @@ function writeVisitorTurns(turns: Turn[] | null) {
   } catch { /* storage can be unavailable; the chat still works for this view */ }
 }
 
-export function AssistantForm({ jobReference }: { jobReference?: string }) {
+export function AssistantForm({ jobReference, staffMode = false }: { jobReference?: string; staffMode?: boolean }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [draft, setDraft] = useState("");
@@ -53,12 +63,12 @@ export function AssistantForm({ jobReference }: { jobReference?: string }) {
     startTransition(async () => {
       try {
         const history = signedIn ? [] : turns.flatMap(turn => turn.signed ? [turn.signed] : []).slice(-6);
-        const reply = await askAssistant(question, history, jobReference);
+        const reply = await askAssistant(question, history, jobReference, staffMode);
         if (reply.status === "error") {
           setError(reply.message);
           return;
         }
-        const next = [...turns, { question, answer: reply.message, signed: reply.signed }];
+        const next = [...turns, { question, answer: reply.message, signed: reply.signed, drafts: reply.drafts }];
         setTurns(next);
         if (!signedIn) writeVisitorTurns(next);
         setDraft("");
@@ -83,13 +93,21 @@ export function AssistantForm({ jobReference }: { jobReference?: string }) {
 
   return <div className="assistant-chat">
     <div className="assistant-thread" role="log" aria-label="Conversation" ref={thread}>
-      <p className="assistant-bubble assistant-answer">{jobReference
+      <p className="assistant-bubble assistant-answer">{staffMode
+        ? "Staff mode. Ask for a summary of jobs, messages or inquiries, or ask me to draft a customer update, a message or a job change. You check and save every draft yourself."
+        : jobReference
         ? "Ask about this job’s progress, next step, what’s new or issued documents."
         : "Hi, I’m the Mias assistant. Ask me about our services, where we work or a job linked to your account."}</p>
       {signedIn === null && <p className="assistant-bubble assistant-answer" role="status">Loading your conversation…</p>}
-      {turns.map(({ question, answer }, index) => <div className="assistant-turn" key={index}>
+      {turns.map(({ question, answer, drafts }, index) => <div className="assistant-turn" key={index}>
         <p className="assistant-bubble assistant-question" dir="auto"><span className="sr-only">You: </span>{question}</p>
         <p className="assistant-bubble assistant-answer" dir="auto"><span className="sr-only">Mias: </span>{answer}</p>
+        {drafts?.map((draft, item) => <div className="assistant-draft" key={item} data-staff-draft={draft.action}>
+          <p><strong>Draft · {draftLabels[draft.action]} · {draft.reference}</strong></p>
+          {draft.body && <p className="assistant-draft-text" dir="auto">{draft.body}</p>}
+          {draft.action === "job-change" && <p className="assistant-draft-text">{[draft.stage && `Stage: ${draft.stage}`, draft.nextStep && `Next step: ${draft.nextStep}`, draft.scope && `Agreed work: ${draft.scope}`].filter(Boolean).join("\n")}</p>}
+          <button type="button" className="button button-small" onClick={() => openDraft(draft)}>Open in job form to check</button>
+        </div>)}
       </div>)}
       {pending && draft.trim() && <p className="assistant-bubble assistant-answer assistant-typing" role="status">
         <span className="sr-only">Mias is replying…</span><span aria-hidden="true"><i /><i /><i /></span>

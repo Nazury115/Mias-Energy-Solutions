@@ -133,7 +133,7 @@ export function JobMessageForm({ reference, kind, eventKey }: { reference: strin
   const label = kind === "note" ? "Internal note" : "Customer update";
   return <form ref={form} action={submit} className="account-form job-form"><Hidden reference={reference} /><input type="hidden" name="kind" value={kind} /><input type="hidden" name="eventKey" value={eventKey} /><Feedback state={state} />
     <label htmlFor={`job-${kind}`}>{label}</label><textarea id={`job-${kind}`} name="body" defaultValue={draft(state, "body")} maxLength={2000} rows={3} required aria-describedby={`job-${kind}-hint`} />
-    <p id={`job-${kind}-hint`} className="field-hint">{kind === "note" ? "Only Mias staff can see this note." : "Shared with Mias staff and all contacts who have access to this job. No email is sent for this update."}</p>
+    <p id={`job-${kind}-hint`} className="field-hint">{kind === "note" ? "Only Mias staff can see this note." : "Shared with Mias staff and all contacts who have access to this job. Customers are emailed according to this job’s Customer emails setting."}</p>
     <Button pending={pending}>{kind === "note" ? "Save private note" : "Publish update"}</Button>
   </form>;
 }

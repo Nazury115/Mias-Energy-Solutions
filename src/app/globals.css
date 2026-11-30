@@ -414,6 +414,11 @@ form .form-actions .button { margin-top: 0; }
 .assistant-typing i:nth-child(3) { animation-delay: .3s; }
 @keyframes ask-typing { 0%, 60%, 100% { opacity: .3; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
 .assistant-chat-links .text-button { min-height: 0; padding: 0; font-size: 13px; }
+.assistant-draft { display: grid; gap: 8px; max-width: 92%; padding: 12px 13px; border: 1px dashed var(--blue); border-radius: 13px; background: #eef4fc; font-size: 13px; }
+.assistant-draft p { margin: 0; }
+.assistant-draft-text { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
+.assistant-draft .button { justify-self: start; }
+.assistant-draft-notice { position: sticky; top: calc(var(--header-h) + 8px); z-index: 5; border-left: 4px solid var(--blue); }
 .assistant-dialog {
   position: fixed; inset: auto max(var(--assistant-edge), env(safe-area-inset-right)) max(var(--assistant-edge), env(safe-area-inset-bottom)) auto;
   margin: 0; padding: 0; width: min(430px, calc(100vw - var(--assistant-edge) * 2)); max-width: none;

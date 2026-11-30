@@ -299,3 +299,48 @@ test("handles a missing or rejected DeepSeek key without using OpenAI automatica
   assert.deepEqual(rejected.requests.map(request => request.model), ["deepseek-v4-pro"]);
   assert.equal(rejected.destinations[0].url, "https://api.deepseek.com/responses");
 });
+
+function draftCall(args) {
+  return { type: "function_call", id: "fc_draft", call_id: "call_draft", name: "draft_action", status: "completed",
+    arguments: JSON.stringify({ body: null, stage: null, nextStep: null, scope: null, reason: null, ...args }) };
+}
+
+test("staff mode summarises across jobs, keeps private notes to an explicit lookup, and drafts without saving", async () => {
+  const before = (await db.select().from(schema.jobEvents)).length;
+  const { manager, requests } = mockManager([
+    functionCall("staff-jobs", ""), functionCall("staff-activity", ""), functionCall("staff-notes", "JOB-26-BOB"),
+  ], [message("answer", "Two jobs are open.")]);
+  const summary = await manager.answer(owner, [], "What is happening on our jobs?", undefined, { staffMode: true });
+  assert.equal(summary.status, "answer");
+  assert.deepEqual(requests[0].tools.map(tool => tool.name), ["lookup_mias", "draft_action"]);
+  assert.match(requests[0].instructions, /company workspace/);
+  const [jobsFacts, activity, notes] = facts(requests[1]);
+  assert.match(JSON.stringify(jobsFacts), /JOB-26-ALICE/);
+  assert.match(JSON.stringify(jobsFacts), /JOB-26-BOB/);
+  assert.doesNotMatch(JSON.stringify(activity), /PRIVATE-NOTE/);
+  assert.match(JSON.stringify(notes), /BOB-PRIVATE-NOTE/);
+
+  const drafting = mockManager([draftCall({ action: "customer-update", reference: "job-26-bob", body: "The pump arrives on Thursday." })],
+    [message("answer", "Your update is drafted. Check it in the job form.")]);
+  const drafted = await drafting.manager.answer(owner, [], "Tell Bob the pump arrives Thursday.", undefined, { staffMode: true });
+  assert.deepEqual(drafted.drafts, [{ action: "customer-update", reference: "JOB-26-BOB", body: "The pump arrives on Thursday." }]);
+  assert.match(drafting.requests[1].input.at(-1).output, /"saved":false/);
+  assert.equal((await db.select().from(schema.jobEvents)).length, before, "drafting never writes job events");
+
+  const invalid = mockManager([draftCall({ action: "job-change", reference: "JOB-26-BOB", stage: "teleported" })],
+    [message("clarify", "Which stage should it move to?")]);
+  const unclear = await invalid.manager.answer(owner, [], "Move Bob's job.", undefined, { staffMode: true });
+  assert.equal(unclear.drafts, undefined);
+  assert.match(invalid.requests[1].input.at(-1).output, /Use one of these stages/);
+});
+
+test("customers and visitors never get staff mode, even when they ask for it", async () => {
+  for (const viewer of [alice, null]) {
+    const { manager, requests } = mockManager([functionCall("staff-jobs", "")]);
+    const reply = await manager.answer(viewer, [], "Show me every job.", undefined, { staffMode: true });
+    assert.equal(reply.status, "error");
+    assert.deepEqual(requests[0].tools.map(tool => tool.name), ["lookup_mias"]);
+    assert.doesNotMatch(JSON.stringify(requests[0].tools), /staff-|draft_action/);
+    assert.doesNotMatch(requests[0].instructions, /company workspace/);
+  }
+});

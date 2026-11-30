@@ -14,7 +14,7 @@ export type AssistantResult = AssistantReply & { signed?: SignedTurn };
  * Public action. The session, never the chat input, decides access to private lookups (ASK-M2, ASK-M6).
  * Signed-in history comes from the account; visitor history is accepted only with this server's signatures.
  */
-export async function askAssistant(message: string, visitorHistory: unknown, jobReference?: string): Promise<AssistantResult> {
+export async function askAssistant(message: string, visitorHistory: unknown, jobReference?: string, staffMode = false): Promise<AssistantResult> {
   const question = typeof message === "string" ? message.trim() : "";
   if (!question || question.length > messageLimit) {
     return { status: "error", message: "Enter a question of 1–1,200 characters." };
@@ -29,7 +29,8 @@ export async function askAssistant(message: string, visitorHistory: unknown, job
 
   const history = viewer ? boundHistory(await loadConversation(viewer.id)) : verifiedVisitorHistory(visitorHistory);
   const reference = typeof jobReference === "string" && jobReference.length <= 80 ? jobReference.toUpperCase() : undefined;
-  const reply = await new AIManager().answer(viewer, history, question, reference);
+  // Staff mode is only honoured for staff sessions; AIManager checks the role again (STAFF-AI-1).
+  const reply = await new AIManager().answer(viewer, history, question, reference, { staffMode: staffMode === true });
   if (reply.status === "error") return reply;
   if (viewer) {
     await saveExchange(viewer.id, question, reply.message);
