@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { sectors, business, customers, leadership, operatingHours, serviceFamilies, workPhotos } from "@/content/site";
 import { ContactPanel } from "@/components/contact-panel";
+import { CustomerStrip } from "@/components/customer-strip";
 import { ScrollStatement } from "@/components/scroll-statement";
 import { ServiceStory } from "@/components/service-story";
 import { WorkGallery } from "@/components/work-gallery";
@@ -20,24 +21,7 @@ export default function Home() {
     </div></section>
 
     <section className="customers-section" aria-labelledby="customers-heading">
-      <div className="site-container customer-band">
-        <h2 id="customers-heading">Customers and partners</h2>
-        <label className="customer-motion"><input type="checkbox" /> Pause motion</label>
-        <div className="customer-window">
-          <div className="customer-track">
-            {[false, true].map(copy => (
-              <ul key={String(copy)} aria-hidden={copy || undefined}>
-                {customers.map(customer => (
-                  <li key={customer.name}>
-                    {customer.logo && <Image src={customer.logo} alt="" width={180} height={78} />}
-                    <span className={customer.logo ? "visually-hidden" : undefined}>{customer.name}</span>
-                  </li>
-                ))}
-              </ul>
-            ))}
-          </div>
-        </div>
-      </div>
+      <CustomerStrip customers={customers} />
     </section>
 
     <section id="services" className="section-space services-section" aria-labelledby="services-heading" tabIndex={-1}><div className="site-container">

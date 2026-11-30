@@ -2,6 +2,17 @@
 
 Newest first. Each entry records what changed, where, and why, so work can continue in any tool (Claude, ChatGPT/Codex) or folder. For what is still to build, see [the feature backlog](docs/plans/feature-backlog.md).
 
+## Customers and partners strip refresh, 30 November 2026
+
+The homepage strip now follows the [approved spec](specs/customer-logo-strip.md):
+- the heading sits beside the strip on desktop
+- every customer appears on the same white card, logos in their own colours, so text-only names look intentional
+- the edges fade softly instead of cutting logos off
+- the slide is slower (58 s per loop) and pauses on hover
+- a labelled **Pause logos** button replaces the checkbox
+
+The reduced-motion layout is unchanged. Verified with a new browser check (pause, names, no overflow from 320 to 1440 px) and the public website suite: 24 passed.
+
 ## Next.js security upgrade, 30 November 2026
 
 Upgraded Next.js from 16.4.1 to 16.4.6 (patch release), which fixes seven moderate advisories affecting 16.0.0–16.4.4. They cover cache leaks and poisoning with `use cache`, an SVG check bypass in image optimisation, cookie exposure on Edge routes, and response injection in self-hosted apps (GHSA-mfr8-8qww-v76h, GHSA-vc7v-qv4w-wrv8, GHSA-7qx7-33qx-rqx2, GHSA-f3mh-rxg3-f5g2, GHSA-pc58-hwjq-p385, GHSA-rhh4-g77r-r9qj, GHSA-vvgp-ww4w-46vf). Only `next` changed in `pnpm-lock.yaml`.

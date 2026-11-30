@@ -758,20 +758,33 @@ form.search-bar .button { margin-top: 0; }
 @media (min-width: 1000px) { .sector-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 767px) { .sector-detail { grid-template-columns: minmax(0, 1fr); } .sector-detail .sector-photo { aspect-ratio: 2 / 1; } }
 
-.customer-band { padding-block: 30px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 18px; }
-.customer-band h2 { font-size: clamp(20px, 3vw, 30px); }
-.customer-motion { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; cursor: pointer; }
-.customer-window { grid-column: 1 / -1; min-width: 0; overflow: hidden; background: white; border-block: 1px solid var(--line); }
-.customer-track { width: max-content; display: flex; animation: customers-right 44s linear infinite; }
-.customer-band:has(input:checked) .customer-track { animation-play-state: paused; }
-.customer-track ul { display: flex; align-items: stretch; margin: 0; padding: 0; list-style: none; }
-.customer-track li { width: 260px; min-height: 108px; padding: 14px 24px; display: grid; place-items: center; text-align: center; font-size: 20px; font-weight: 600; color: var(--navy); }
-.customer-track img { display: block; width: 100%; height: 76px; object-fit: contain; }
+.customer-band { padding-block: clamp(28px, 4vw, 44px); display: grid; grid-template-columns: minmax(180px, 250px) minmax(0, 1fr); align-items: center; gap: clamp(18px, 3vw, 40px); }
+.customer-intro { display: grid; gap: 12px; justify-items: start; }
+.customer-band h2 { font-size: clamp(20px, 2.4vw, 28px); line-height: 1.2; letter-spacing: -.02em; }
+.customer-motion { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--navy); font-size: 12px; font-weight: 700; }
+.customer-motion span { font-size: 9px; letter-spacing: -.1em; }
+.customer-motion:hover, .customer-motion[aria-pressed="true"] { border-color: var(--blue); color: var(--blue); }
+/* Soft edges instead of logos cut off at the sides (LOGO-3). */
+.customer-window { min-width: 0; overflow: hidden; padding-block: 6px; -webkit-mask-image: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent); }
+.customer-track { width: max-content; display: flex; animation: customers-right 58s linear infinite; }
+.customer-window:hover .customer-track, .customer-band[data-paused] .customer-track { animation-play-state: paused; }
+.customer-track ul { display: flex; align-items: stretch; gap: 16px; margin: 0; padding: 0 8px; list-style: none; }
+/* One card shape for every customer, so mixed logo shapes read as one set (LOGO-2). */
+.customer-track li { width: 190px; height: 92px; padding: 14px 20px; display: grid; place-items: center; text-align: center; background: #fff; border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 6px 18px -14px rgb(16 45 74 / .5); transition: transform .3s var(--ease), box-shadow .3s var(--ease); }
+.customer-track li:hover { transform: translateY(-3px); box-shadow: 0 12px 26px -16px rgb(16 45 74 / .55); }
+.customer-track img { display: block; width: 100%; height: 56px; object-fit: contain; }
+.customer-name { font-size: 15px; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; color: var(--navy); }
 @keyframes customers-right { from { transform: translateX(-50%); } to { transform: translateX(0); } }
+@media (max-width: 767px) {
+  .customer-band { grid-template-columns: 1fr; }
+  .customer-intro { grid-template-columns: 1fr auto; align-items: center; justify-items: stretch; }
+  .customer-track li { width: 160px; height: 84px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .customer-motion, .customer-track ul[aria-hidden="true"] { display: none; }
+  .customer-window { -webkit-mask-image: none; mask-image: none; }
   .customer-track { display: block; width: 100%; animation: none; }
-  .customer-track ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); }
+  .customer-track ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); padding: 0; }
   .customer-track li { width: auto; }
 }
 
