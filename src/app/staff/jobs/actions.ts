@@ -8,6 +8,7 @@ import { removeJobFile } from "@/server/job-files";
 import { requireViewer } from "@/server/session";
 import { acceptInquiry, addJobMessage, cancelCustomerInvitation, inviteJobCustomer, JobProblem, jobNotifications, reviewInquiry, revokeCustomer, updateJob } from "@/server/jobs";
 import { deliverRows, type Simulation } from "@/server/mail/outbox";
+import { setUpdateStyle, UpdateProblem } from "@/server/job-updates";
 
 export type JobFormState = { status: "idle" } | { status: "done"; message: string; baseVersion?: number } | { status: "error"; message: string; values?: Record<string, string>; baseVersion?: number };
 const read = (form: FormData, name: string) => typeof form.get(name) === "string" ? String(form.get(name)).slice(0, 4000) : "";
@@ -95,4 +96,10 @@ export async function staffRemoveFile(_previous: JobFormState, form: FormData) {
     fileSaved(reference, "File removed.");
     redirect("/staff/jobs/" + encodeURIComponent(reference) + "?notice=file-removed");
   } catch (error) { return fileFailed(error); }
+}
+
+export async function saveUpdateStyle(_previous: JobFormState, form: FormData): Promise<JobFormState> {
+  const viewer = await requireViewer(["staff", "owner"], "/staff/jobs");
+  try { const reference = read(form, "reference"); await setUpdateStyle(viewer, reference, read(form, "updateStyle")); return done(reference, "Customer email style saved."); }
+  catch (error) { unstable_rethrow(error); return { status: "error", message: error instanceof UpdateProblem ? error.message : "We could not save that change. Please reload and try again." }; }
 }

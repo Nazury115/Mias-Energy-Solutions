@@ -12,6 +12,13 @@ export const formReady = () => Boolean(process.env.MIAS_FORM_SECRET) || process.
 
 const sign = (value: string) => createHmac("sha256", secret()).update(value).digest("base64url");
 
+/** Server signature for other short-lived values (for example a visitor's Ask Mias history), with its own purpose prefix. */
+export const signValue = (purpose: string, value: string) => sign(`${purpose}:${value}`);
+export function signatureMatches(purpose: string, value: string, signature: string) {
+  const expected = Buffer.from(signValue(purpose, value)), given = Buffer.from(signature);
+  return expected.length === given.length && timingSafeEqual(expected, given);
+}
+
 /** Signed "form opened at" time, so submissions sent too quickly can be recognised as automated. */
 export function issueFormToken(now = Date.now()): string {
   return `${now}.${sign(String(now))}`;

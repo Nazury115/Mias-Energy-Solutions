@@ -7,6 +7,7 @@ import { siteUrl } from "@/lib/site-metadata";
 import { getAuth } from "@/server/auth";
 import { getDb } from "@/server/db/client";
 import { account, auditLog, customerInvitations, inquiries, jobContacts, jobEvents, jobs, notifications, user } from "@/server/db/schema";
+import { queueJobActivity } from "@/server/job-updates";
 import { deliverRows, type Simulation } from "@/server/mail/outbox";
 import type { Viewer } from "@/server/session";
 
@@ -117,7 +118,7 @@ export async function updateJob(viewer: Viewer, reference: string, input: JobDet
   const checked = validateJobDetails(input);
   if (!checked.ok) throw new JobProblem(Object.values(checked.errors)[0]);
   const db = await getDb(), { expectedVersion, reason, ...details } = checked.value;
-  await db.transaction(async tx => {
+  const notices = await db.transaction(async tx => {
     const [before] = await tx.select().from(jobs).where(eq(jobs.reference, cleanReference(reference)));
     if (!before) notFound();
     if (["completed", "cancelled"].includes(before.stage)) throw new JobProblem("This job is closed. Its history is retained.");
@@ -128,11 +129,13 @@ export async function updateJob(viewer: Viewer, reference: string, input: JobDet
     const changed = await tx.update(jobs).set({ ...details, stage: input.stage, version: sql`${jobs.version} + 1`, updatedAt: new Date() })
       .where(and(eq(jobs.id, before.id), eq(jobs.version, expectedVersion))).returning({ id: jobs.id });
     if (!changed.length) throw new JobProblem(conflict);
-    await tx.insert(jobEvents).values([
+    const [progress] = await tx.insert(jobEvents).values([
       { jobId: before.id, actorId: viewer.id, actorName: viewer.name, audience: "customer", kind: "progress", body: `${jobStages[input.stage as keyof typeof jobStages]}\nAgreed work: ${details.scope}\nNext step: ${details.nextStep}` },
       { jobId: before.id, actorId: viewer.id, actorName: viewer.name, audience: "staff", kind: "change-reason", body: `${reason}\nResponsible staff: ${details.assigneeId}` },
-    ]);
+    ]).returning({ id: jobEvents.id });
+    return queueJobActivity(tx, progress.id);
   });
+  await deliverRows(notices);
 }
 
 export async function addJobMessage(viewer: Viewer, reference: string, body: string, kind: string, eventKey: string) {
@@ -141,16 +144,19 @@ export async function addJobMessage(viewer: Viewer, reference: string, body: str
   if (viewer.role === "customer" && kind !== "message") notFound();
   if (!["message", "update", "note"].includes(kind)) throw new JobProblem("Choose a valid message type.");
   const db = await getDb();
-  await db.transaction(async tx => {
+  const notices = await db.transaction(async tx => {
     // Lock the job while authorizing and writing, so revocation cannot race a customer post.
     const [job] = await tx.select().from(jobs).where(and(eq(jobs.reference, cleanReference(reference)), jobAccess(viewer))).for("update");
     if (!job) notFound();
     const [existing] = await tx.select({ id: jobEvents.id }).from(jobEvents).where(eq(jobEvents.eventKey, `message:${job.id}:${viewer.id}:${eventKey}`));
-    if (existing) return;
-    await tx.insert(jobEvents).values({ jobId: job.id, actorId: viewer.id, actorName: viewer.name, audience: kind === "note" ? "staff" : "customer", kind,
-      body: text, eventKey: `message:${job.id}:${viewer.id}:${eventKey}` });
-    if (kind !== "note") await tx.update(jobs).set({ updatedAt: new Date() }).where(eq(jobs.id, job.id));
+    if (existing) return [];
+    const [event] = await tx.insert(jobEvents).values({ jobId: job.id, actorId: viewer.id, actorName: viewer.name, audience: kind === "note" ? "staff" : "customer", kind,
+      body: text, eventKey: `message:${job.id}:${viewer.id}:${eventKey}` }).returning({ id: jobEvents.id });
+    if (kind === "note") return [];
+    await tx.update(jobs).set({ updatedAt: new Date() }).where(eq(jobs.id, job.id));
+    return queueJobActivity(tx, event.id);
   });
+  await deliverRows(notices);
 }
 
 export async function inviteJobCustomer(viewer: Viewer, reference: string, input: { name: string; email: string; company: string; checked: boolean; expectedVersion: number }, simulate: Simulation = null) {
@@ -237,6 +243,10 @@ export async function revokeCustomer(viewer: Viewer, reference: string, contactI
       .where(and(eq(jobs.reference, cleanReference(reference)), eq(jobs.version, expectedVersion), customerGrant(contactId))).returning({ id: jobs.id });
     if (!job) throw new JobProblem(conflict);
     await tx.delete(jobContacts).where(and(eq(jobContacts.jobId, job.id), eq(jobContacts.userId, contactId)));
+    // NOTE-8: undelivered job emails to the revoked contact are withdrawn as well.
+    const [contact] = await tx.select({ email: user.email }).from(user).where(eq(user.id, contactId));
+    if (contact) await tx.update(notifications).set({ status: "cancelled" }).where(and(eq(notifications.jobId, job.id), eq(notifications.recipient, contact.email),
+      inArray(notifications.kind, ["job-update", "job-digest"]), inArray(notifications.status, ["pending", "failed"])));
     await tx.insert(jobEvents).values({ jobId: job.id, actorId: viewer.id, actorName: viewer.name, audience: "staff", kind: "access-revoked", body: `Contact ${contactId}: ${reason.trim()}` });
   });
 }

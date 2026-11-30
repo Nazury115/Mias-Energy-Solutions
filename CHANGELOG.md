@@ -2,6 +2,32 @@
 
 Newest first. Each entry records what changed, where, and why, so work can continue in any tool (Claude, ChatGPT/Codex) or folder. For what is still to build, see [the feature backlog](docs/plans/feature-backlog.md).
 
+## Ask Mias memory, job update emails and account improvements, 29 November 2026
+
+Henry approved both [Ask Mias conversation and job updates](specs/ask-mias-conversation-and-job-updates.md) and [customer account improvements](specs/customer-account-improvements.md) on 29 November.
+
+**Ask Mias remembers the conversation.**
+- Earlier, only past questions were sent to the AI, without its own answers. It often re-answered them all and lost track of follow-ups. Each question now goes with the recent questions **and** answers, and the AI is told to answer only the newest one.
+- Signed-in conversations are saved to the account (latest 60 messages), so they continue on any device. **New conversation** deletes them.
+- Visitor conversations stay in the browser tab and are accepted back only with the server's signature.
+- New chat-bubble-and-spark icon, an AI-assistant label, and a typing indicator.
+- The floating button no longer appears on sign-in, sign-up, password or invitation pages.
+
+**Job update emails.** Staff choose each job's style:
+- **Standard** emails linked customers straight away about messages, progress updates, stage changes and issued quotations and invoices.
+- **Daily summary**, for bigger projects, sends one email from 18:00 Zambia time. Quotations and invoices are still sent straight away.
+
+Customer messages and files email the company inbox (`MIAS_TEAM_EMAIL`, default miasenergysolutions@gmail.com). Both portals show **new** counts since each person's last visit. Ask Mias can answer "what's new on my job?". Customers can switch job emails off. Revoking access withdraws undelivered emails.
+
+**Sign-in and My account.**
+- Updated wording on the sign-in and sign-up pages.
+- A **Show** button for passwords.
+- The sign-up confirmation is brought into view.
+- Arrows removed from account buttons.
+- My account now has a what's-new summary, **Start a new request** and **Ask Mias** actions, a last-updated date and new count per job, a status for each inquiry, email settings, password change (signs out other devices) and **Sign out my other devices**.
+
+Generated migration `0011` adds the job update style, last-seen times, email preferences and saved assistant messages. Verification: see the [verification record](docs/testing/ask-mias-memory-and-job-updates.md).
+
 ## Customer AI assistant, 23 November 2026
 
 Ask Mias now defaults to DeepSeek Flash using `DEEPSEEK_API_KEY`. OpenAI is selectable with `MIAS_AI_PROVIDER=openai`. Each message and its lookups use the selected provider.

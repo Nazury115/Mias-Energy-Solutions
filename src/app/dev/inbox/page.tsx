@@ -5,7 +5,7 @@ import { inquiryServices } from "@/lib/inquiry";
 import { displayPhone, replyMethods, type ReplyMethod } from "@/lib/inquiry-submission";
 import { siteUrl } from "@/lib/site-metadata";
 import { listAccountEmails, listCustomerNotifications, listInbox, retryPendingNotifications, type Simulation } from "@/server/inquiries";
-import { createOwnerInvitation, removeInquiry, setSimulation } from "./actions";
+import { createOwnerInvitation, removeInquiry, sendSummariesNow, setSimulation } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Development inbox | Mias", robots: { index: false, follow: false } };
@@ -16,7 +16,7 @@ const switches: [Simulation, string][] = [[null, "Normal"], ["notify-failure", "
 // Development-only view of saved inquiries and the notification emails Mias would receive (spec 006, DEV-01).
 const kindLabels: Record<string, string> = { "verify-email": "Email confirmation", "reset-password": "Password reset", invitation: "Invitation", "signup-notice": "Sign-up notice", "job-invitation": "Customer portal invitation" };
 
-export default async function DevelopmentInbox({ searchParams }: { searchParams: Promise<{ "owner-invite"?: string | string[] }> }) {
+export default async function DevelopmentInbox({ searchParams }: { searchParams: Promise<{ "owner-invite"?: string | string[]; summaries?: string | string[] }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   const current = (await cookies()).get("mias-simulate")?.value ?? null;
   const simulate: Simulation = switches.some(([value]) => value === current) ? current as Simulation : null;
@@ -24,7 +24,7 @@ export default async function DevelopmentInbox({ searchParams }: { searchParams:
   const items = await listInbox();
   const accountEmails = await listAccountEmails();
   const customerNotices = await listCustomerNotifications();
-  const invite = (await searchParams)["owner-invite"];
+  const { "owner-invite": invite, summaries } = await searchParams;
   const ownerInvite = typeof invite === "string" && invite.startsWith(`${siteUrl}/invite?token=`) ? invite : null;
 
   return <main id="main-content" className="site-container dev-inbox" tabIndex={-1}>
@@ -34,6 +34,11 @@ export default async function DevelopmentInbox({ searchParams }: { searchParams:
     <section className="dev-switches" aria-label="Failure switches for this browser">
       <p><strong>Failure switch for this browser:</strong> {switches.find(([value]) => value === simulate)?.[1]}</p>
       <div>{switches.map(([value, label]) => <form key={label} action={setSimulation}><input type="hidden" name="simulate" value={value ?? ""} /><button type="submit" className="button button-small button-light" aria-pressed={value === simulate}>{label}</button></form>)}</div>
+    </section>
+    <section className="dev-switches" aria-labelledby="summaries-heading">
+      <p id="summaries-heading"><strong>Daily job summaries</strong>: normally sent from 18:00 Zambia time for jobs set to Daily summary.</p>
+      <form action={sendSummariesNow}><button type="submit" className="button button-small button-light">Send daily summaries now</button></form>
+      {typeof summaries === "string" && <p role="status">{summaries === "0" ? "No summaries were due." : `${summaries} summar${summaries === "1" ? "y" : "ies"} sent to this inbox.`}</p>}
     </section>
     <section className="dev-switches" aria-labelledby="owner-heading">
       <p id="owner-heading"><strong>Create an Owner invitation (development only)</strong>: the same as <code>pnpm users:create-owner</code>, usable while the website runs.</p>

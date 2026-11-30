@@ -1,7 +1,8 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { jobStages, requestStages } from "@/lib/jobs";
-import { acceptRequest, cancelCustomerInvite, inviteCustomer, retryJobNotifications, reviewRequest, revokeAccess, saveJob, staffMessage, type JobFormState } from "@/app/staff/jobs/actions";
+import { acceptRequest, cancelCustomerInvite, inviteCustomer, retryJobNotifications, reviewRequest, revokeAccess, saveJob, saveUpdateStyle, staffMessage, type JobFormState } from "@/app/staff/jobs/actions";
+import { updateStyles } from "@/lib/job-updates";
 import { customerMessage } from "@/app/account/jobs/actions";
 import { acceptJobInvitation } from "@/app/job-invite/actions";
 import { staffUpload, staffRemoveFile } from "@/app/staff/jobs/actions";
@@ -167,4 +168,13 @@ export function AcceptJobInvitationForm({ token, existing = false }: { token: st
     {!existing && <><label htmlFor="job-password">Choose a password</label><input id="job-password" name="password" type="password" autoComplete="new-password" minLength={10} maxLength={128} required /><p className="field-hint">At least 10 characters. A few unrelated words work well.</p></>}
     <Button pending={pending}>{existing ? "Accept job access" : "Create account and open job"}</Button>
   </form>;
+}
+
+export function UpdateStyleForm({ reference, style }: { reference: string; style: string }) {
+  const { state, submit, pending, form } = useJobForm(saveUpdateStyle);
+  return <form ref={form} action={submit} className="account-form" data-update-style><Hidden reference={reference} />
+    <fieldset className="update-style-options"><legend>How should the customer hear about updates?</legend>
+      {Object.entries(updateStyles).map(([value, label]) => <label key={value}><input type="radio" name="updateStyle" value={value} defaultChecked={style === value} /> {label}</label>)}
+    </fieldset>
+    <Feedback state={state} /><Button pending={pending}>Save email style</Button></form>;
 }

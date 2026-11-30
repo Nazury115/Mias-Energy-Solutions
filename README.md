@@ -126,6 +126,12 @@ To use OpenAI, set `MIAS_AI_PROVIDER=openai` and add a working `OPENAI_API_KEY` 
 
 Edit the assistant instructions in [src/server/assistant-rules.ts](src/server/assistant-rules.ts). Public company and service information comes from [src/content/site.ts](src/content/site.ts) and verified case studies come from the public project catalog. Asking sends the message and relevant information to the configured AI provider. The site limits how many messages each visitor network or customer account can send per minute. Run `pnpm test:assistant` to verify both providers with a mock transport and an in-memory database.
 
+Signed-in conversations are saved to the account (latest 60 messages); visitor conversations stay in the browser tab. **New conversation** clears either.
+
+### Job update emails
+
+Each job's **Customer emails** setting chooses Standard (email each update) or Daily summary (one email from 18:00 Zambia time; quotations and invoices still go straight away). Customer messages and files email the company inbox set by `MIAS_TEAM_EMAIL` (default miasenergysolutions@gmail.com). Locally, every email lands in `/dev/inbox`, which also has **Send daily summaries now**. Summaries are otherwise triggered by normal site traffic after 18:00; at launch, a hosting scheduler can `POST /api/daily-summaries` with `Authorization: Bearer <MIAS_CRON_SECRET>`.
+
 ## Run the tests
 
 ```powershell

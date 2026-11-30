@@ -142,6 +142,8 @@ export const jobs = pgTable("jobs", {
   assigneeId: text("assignee_id").notNull().references(() => user.id, { onDelete: "restrict" }),
   customerId: text("customer_id").references(() => user.id, { onDelete: "set null" }),
   company: text("company"),
+  // standard: email customers about each update; daily: one summary a day (documents still immediate).
+  updateStyle: text("update_style").notNull().default("standard"),
   version: integer("version").notNull().default(1),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -257,3 +259,26 @@ export const commercialDocuments = pgTable("commercial_documents", {
   version: integer("version").notNull().default(1),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, table => [index("commercial_documents_job_idx").on(table.jobId)]);
+
+// When each person last opened a job, so both portals can show what is new since then.
+export const jobViews = pgTable("job_views", {
+  jobId: uuid("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  seenAt: timestamp("seen_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => [primaryKey({ columns: [table.jobId, table.userId] })]);
+
+// Absence of a row means job update emails are on.
+export const notificationPreferences = pgTable("notification_preferences", {
+  userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  jobEmails: boolean("job_emails").notNull().default(true),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Ask Mias conversations saved to a signed-in account (latest 60 messages); deleted with the account.
+export const assistantMessages = pgTable("assistant_messages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  role: text("role").notNull(),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => [index("assistant_messages_user_idx").on(table.userId, table.createdAt)]);

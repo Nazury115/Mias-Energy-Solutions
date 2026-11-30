@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getDb } from "@/server/db/client";
 import { jobEvents, jobFiles, jobs } from "@/server/db/schema";
 import { jobAccess } from "@/server/jobs";
+import { deliverJobNotices, queueCustomerFileNotice, queueJobActivity } from "@/server/job-updates";
 import type { Viewer } from "@/server/session";
 import { FileProblem, validateJobFile } from "@/server/validate-job-file";
 
@@ -20,12 +21,12 @@ export async function uploadJobFile(viewer: Viewer, reference: string, key: stri
   const [allowed] = await db.select({ id: jobs.id }).from(jobs).where(scope(viewer, reference));
   if (!allowed) notFound();
   const checked = await validateJobFile(file);
-  await db.transaction(async tx => {
+  const notices = await db.transaction(async tx => {
     const [job] = await tx.select({ id: jobs.id, stage: jobs.stage }).from(jobs).where(scope(viewer, reference)).for("update");
     if (!job) notFound();
     const submission = [job.id, viewer.id, key].join(":");
     const [existing] = await tx.select({ id: jobFiles.id }).from(jobFiles).where(eq(jobFiles.submission, submission));
-    if (existing) return;
+    if (existing) return [];
     const [removed] = await tx.select({ id: jobEvents.id }).from(jobEvents).where(eq(jobEvents.eventKey, "removed:" + submission));
     if (removed) throw new FileProblem("This upload was already removed. Choose a new file if needed.");
     if (["completed", "cancelled"].includes(job.stage)) throw new FileProblem("This job is closed to uploads.");
@@ -34,10 +35,13 @@ export async function uploadJobFile(viewer: Viewer, reference: string, key: stri
     const [storedFile] = await tx.insert(jobFiles).values({ jobId: job.id, submission, name: checked.name, mime: checked.mime, size: file.size,
       uploader: viewer.name, bytes: sql`decode(${checked.bytes.toString("base64")}, 'base64')` }).returning({ id: jobFiles.id });
     if (shareInChat) {
-      await tx.insert(jobEvents).values({ jobId: job.id, actorId: viewer.id, actorName: viewer.name,
-        kind: "attachment", audience: "customer", body: checked.name, attachmentId: storedFile.id });
+      const [event] = await tx.insert(jobEvents).values({ jobId: job.id, actorId: viewer.id, actorName: viewer.name,
+        kind: "attachment", audience: "customer", body: checked.name, attachmentId: storedFile.id }).returning({ id: jobEvents.id });
+      return queueJobActivity(tx, event.id);
     }
+    return queueCustomerFileNotice(tx, job.id, viewer.id, storedFile.id, checked.name);
   });
+  await deliverJobNotices(notices);
 }
 
 export async function downloadJobFile(viewer: Viewer, reference: string, id: string) {

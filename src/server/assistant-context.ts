@@ -9,10 +9,11 @@ import { getDb } from "@/server/db/client";
 import { jobEvents, jobs } from "@/server/db/schema";
 import { inquiriesForUser } from "@/server/inquiries";
 import { jobAccess, listJobs } from "@/server/jobs";
+import { whatsNew } from "@/server/job-updates";
 import type { Viewer } from "@/server/session";
 
 export const publicAssistantSources = ["business", "services", "projects"] as const;
-export const assistantSources = [...publicAssistantSources, "inquiries", "jobs", "progress", "documents"] as const;
+export const assistantSources = [...publicAssistantSources, "inquiries", "jobs", "progress", "documents", "updates"] as const;
 type Source = (typeof assistantSources)[number];
 const rowLimit = 8;
 const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lusaka", dateStyle: "medium" });
@@ -63,6 +64,10 @@ export async function lookupAssistantContext(viewer: Viewer | null, source: Sour
     }
     case "progress":
       return progressForJob(viewer, record);
+    case "updates": {
+      const jobsWithNews = await whatsNew(viewer);
+      return { jobsWithNewItems: jobsWithNews, nothingNew: jobsWithNews.length === 0 };
+    }
     case "documents": {
       const rows = await customerDocumentSummaries(viewer, record, rowLimit + 1);
       return recent(rows.map(row => ({ ...row, currency: "ZMW" })));

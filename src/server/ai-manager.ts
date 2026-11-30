@@ -3,6 +3,7 @@ import OpenAI, { type ClientOptions } from "openai";
 import { toResponseInputItems } from "openai/lib/responses/ResponseInputItems";
 import type { FunctionTool, Response, ResponseFormatTextJSONSchemaConfig, ResponseInput, ResponseCreateParamsNonStreaming } from "openai/resources/responses/responses";
 import { assistantSources, lookupAssistantContext, publicAssistantSources } from "@/server/assistant-context";
+import type { Turn } from "@/server/assistant-history";
 import { assistantRules } from "@/server/assistant-rules";
 import type { Viewer } from "@/server/session";
 
@@ -12,7 +13,7 @@ export type AssistantReply = { status: (typeof answerStatuses)[number] | "error"
 function lookupTool(signedInCustomer: boolean): FunctionTool {
   return {
     type: "function", name: "lookup_mias", strict: true,
-    description: "Read published Mias business, service or project information. When customer sources are available, use jobs for current stage and next step, progress for recent job updates, and documents for issued quotations and invoices.",
+    description: "Read published Mias business, service or project information. When customer sources are available, use jobs for current stage and next step, progress for recent job updates, documents for issued quotations and invoices, and updates for what is new on the customer's jobs since their last visit.",
     parameters: {
       type: "object", additionalProperties: false, required: ["source", "reference"],
       properties: {
@@ -78,11 +79,15 @@ export class AIManager {
     this.connection = { client, provider, model, fallbackModel };
   }
 
-  async answer(viewer: Viewer | null, questions: string[], jobReference?: string): Promise<AssistantReply> {
+  /** Answers the newest question; history holds earlier question/answer pairs, oldest first (ASK-M1). */
+  async answer(viewer: Viewer | null, history: Turn[], question: string, jobReference?: string): Promise<AssistantReply> {
     if (!this.connection) return { status: "error", message: assistantUnavailable };
 
     const { client, provider, model, fallbackModel } = this.connection;
-    const input: ResponseInput = questions.map(content => ({ role: "user", content }));
+    const input: ResponseInput = [
+      ...history.flatMap(turn => [{ role: "user" as const, content: turn.question }, { role: "assistant" as const, content: turn.answer }]),
+      { role: "user", content: question },
+    ];
     const customer = viewer?.role === "customer";
     const lookup = lookupTool(customer);
     const currentJob = customer && jobReference && /^JOB-[A-Z0-9-]{1,76}$/.test(jobReference) ? jobReference : undefined;

@@ -20,7 +20,7 @@ export default async function VerifyEmail({ searchParams }: { searchParams: Prom
   return <main id="main-content" className="account-page" tabIndex={-1}><div className="account-shell">
     <p className="eyebrow">YOUR ACCOUNT</p>
     {confirmed
-      ? <><h1>Email confirmed</h1><p>Thank you. Your account is ready.</p><a className="button" href="/sign-in">Sign in <span aria-hidden="true">↗</span></a></>
-      : <><h1>This confirmation link isn’t valid</h1><p>It may have expired (links last 24 hours) or been copied incompletely. Sign in and we’ll offer to send a new one.</p><a className="button" href="/sign-in">Go to sign in <span aria-hidden="true">↗</span></a></>}
+      ? <><h1>Email confirmed</h1><p>Thank you. Your account is ready. Sign in once with your email and password to open it.</p><a className="button" href="/sign-in">Sign in</a></>
+      : <><h1>This confirmation link isn’t valid</h1><p>It may have expired (links last 24 hours) or been copied incompletely. Sign in and we’ll offer to send a new one.</p><a className="button" href="/sign-in">Go to sign in</a></>}
   </div></main>;
 }

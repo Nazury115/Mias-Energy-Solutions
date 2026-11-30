@@ -7,6 +7,7 @@ import { JobHistory } from "@/components/job-history";
 import { JobConversation } from "@/components/job-conversation";
 import { readConversation } from "@/server/job-conversation";
 import { JobRefresh } from "@/components/job-refresh";
+import { JobSeen } from "@/components/job-seen";
 import { ChatReplyForm, UploadForm } from "@/components/job-forms";
 import { jobStages } from "@/lib/jobs";
 import { readJob } from "@/server/jobs";
@@ -43,13 +44,14 @@ export default async function CustomerJob({ params, searchParams }: {
         href={key === "all" ? `/account/jobs/${reference}` : `/account/jobs/${reference}?view=${key}`}>{label}</a>)}
     </nav>
     <JobRefresh />
+    {viewer.role === "customer" && <JobSeen reference={job.reference} portal="customer" marker={`${job.updatedAt.toISOString()}:${events.length}:${thread.length}`} />}
     {shows("progress") && <section className="account-card"><h2 id="progress" tabIndex={-1}>Job progress</h2>
       {position < 0 && <p>Current status: <strong>{jobStages[job.stage as keyof typeof jobStages]}</strong></p>}
       <ol className="job-stages" aria-label="Job stages">{stages.map((stage, i) =>
         <li key={stage} aria-current={stage === job.stage ? "step" : undefined} data-before={i < position}>
           <span aria-hidden="true">{i + 1}</span>{jobStages[stage]}
         </li>)}</ol>
-      <h3>Updates</h3><JobHistory events={events.filter(event => ["created", "progress", "update"].includes(event.kind))} />
+      <h3>Updates</h3><JobHistory events={events.filter(event => ["created", "progress", "update", "document"].includes(event.kind))} />
     </section>}
     {shows("messages") && <JobConversation key={job.reference} initial={thread} endpoint={`/api/jobs/${job.reference}/conversation?portal=customer`}>
       <ChatReplyForm reference={job.reference} eventKey={randomUUID()} customer />

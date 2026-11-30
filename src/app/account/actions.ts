@@ -8,6 +8,7 @@ import { accountsReady, getAuth } from "@/server/auth";
 import { recordAttempt, tooManyAttempts } from "@/server/attempts";
 import { hashNetworkAddress } from "@/server/form-token";
 import { networkAddress } from "@/server/network-address";
+import { setJobEmails } from "@/server/job-updates";
 import { requireViewer } from "@/server/session";
 import { acceptInvitation } from "@/server/team";
 
@@ -134,4 +135,43 @@ export async function joinFromInvitation(_previous: AccountFormState, formData: 
   }
   await (await getAuth()).api.signInEmail({ body: { email: result.email, password }, headers: await headers() });
   redirect("/staff");
+}
+
+/** NOTE-3: customers choose whether they receive job update emails. */
+export async function saveJobEmails(_previous: AccountFormState, formData: FormData): Promise<AccountFormState> {
+  const viewer = await requireViewer(["customer", "staff", "owner"], "/account");
+  const on = read(formData, "jobEmails") === "on";
+  await setJobEmails(viewer.id, on);
+  return { status: "done", message: on ? "Job update emails are on." : "Job update emails are off. You can still see every update here." };
+}
+
+/** ACC-7: the current password is required; failures count toward the sign-in lockout; other devices are signed out. */
+export async function changePassword(_previous: AccountFormState, formData: FormData): Promise<AccountFormState> {
+  const viewer = await requireViewer(["customer", "staff", "owner"], "/account");
+  const currentPassword = read(formData, "currentPassword"), newPassword = read(formData, "newPassword");
+  const keys = [`account:${viewer.email.toLowerCase()}`, await networkKey()];
+  if (await tooManyAttempts("sign-in-failure", keys, 5, 15 * MINUTE)) {
+    return { status: "error", message: "Too many attempts. Please wait 15 minutes before trying again, or reset your password.", values: {} };
+  }
+  const problem = passwordProblem(newPassword);
+  if (problem) return { status: "error", errors: { newPassword: problem }, values: {} };
+  if (newPassword === currentPassword) return { status: "error", errors: { newPassword: "Choose a password that is different from your current one." }, values: {} };
+  try {
+    await (await getAuth()).api.changePassword({ body: { currentPassword, newPassword, revokeOtherSessions: true }, headers: await headers() });
+  } catch (error) {
+    if (isAPIError(error) && (error.body as { code?: string } | undefined)?.code === "INVALID_PASSWORD") {
+      await recordAttempt("sign-in-failure", keys);
+      return { status: "error", errors: { currentPassword: "That isn’t your current password." }, values: {} };
+    }
+    return { status: "error", message: "We couldn’t change your password just now. Please try again.", values: {} };
+  }
+  // The new session cookie refreshes the page, so confirm through the URL rather than form state.
+  redirect("/account?notice=password-changed#security-heading");
+}
+
+export async function signOutOtherDevices(_previous: AccountFormState): Promise<AccountFormState> {
+  await requireViewer(["customer", "staff", "owner"], "/account");
+  try { await (await getAuth()).api.revokeOtherSessions({ headers: await headers() }); }
+  catch { return { status: "error", message: "We couldn’t sign out your other devices. Please try again.", values: {} }; }
+  return { status: "done", message: "Your other devices have been signed out." };
 }

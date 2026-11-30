@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { deleteInquiry } from "@/server/inquiries";
 import { createInvitation } from "@/server/team";
+import { sendDailySummaries } from "@/server/job-updates";
 
 const development = () => process.env.NODE_ENV === "development";
 
@@ -31,4 +32,11 @@ export async function createOwnerInvitation(formData: FormData) {
   if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) redirect("/dev/inbox?owner-invite=invalid");
   const url = await createInvitation({ name, email, role: "owner", invitedBy: null });
   redirect(`/dev/inbox?owner-invite=${encodeURIComponent(url)}`);
+}
+
+/** Development-only: send today's daily job summaries now instead of waiting for 18:00 Zambia time. */
+export async function sendSummariesNow() {
+  if (!development()) return;
+  const queued = await sendDailySummaries({ force: true });
+  redirect(`/dev/inbox?summaries=${queued}`);
 }

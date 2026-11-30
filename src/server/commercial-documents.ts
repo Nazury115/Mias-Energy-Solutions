@@ -6,7 +6,8 @@ import { notFound } from "next/navigation";
 import { business } from "@/content/site";
 import { blankDocument, calculateDocument, documentProblem, editableDocumentStates, issuedDocumentStates, templateProblem, type DocumentDraft, type DocumentSnapshot, type DocumentTemplate } from "@/lib/commercial-documents";
 import { databaseDir, getDb } from "@/server/db/client";
-import { auditLog, commercialDocuments, documentCounters, documentSettings, inquiries, jobs } from "@/server/db/schema";
+import { auditLog, commercialDocuments, documentCounters, documentSettings, inquiries, jobEvents, jobs } from "@/server/db/schema";
+import { deliverJobNotices, queueJobActivity } from "@/server/job-updates";
 import { jobAccess } from "@/server/jobs";
 import { createDocumentPdf } from "@/server/document-pdf";
 import { createDocumentExcel } from "@/server/document-excel";
@@ -166,10 +167,10 @@ export async function issueCommercialDocument(viewer:Viewer,id:string,version:nu
   if(viewer.role!=="owner")notFound();
   if(!uuid.test(id))notFound();
   if(!reason.trim()||reason.length>500)throw new DocumentProblem("Enter an approval reason of up to 500 characters.");
-  await (await getDb()).transaction(async tx=>{
+  const notices=await (await getDb()).transaction(async tx=>{
     const [document]=await tx.select().from(commercialDocuments).where(eq(commercialDocuments.id,id)).for("update");
     if(!document)notFound();
-    if(document.status==="issued")return;
+    if(document.status==="issued")return [];
     if(document.status!=="submitted"||document.version!==version||!document.reviewSnapshot)throw new DocumentProblem(conflict);
     if(document.reviewSnapshot.templateReviewed===false)throw new DocumentProblem("Review the business settings, then refresh this draft preview with the reviewed settings before issue.");
     const [job]=await tx.select().from(jobs).where(eq(jobs.id,document.jobId));
@@ -194,7 +195,13 @@ export async function issueCommercialDocument(viewer:Viewer,id:string,version:nu
     await tx.update(commercialDocuments).set({snapshot,reference,status:"issued",version:version+1,
       pdf:sql`decode(${pdf.toString("base64")},'base64')`,xlsx:sql`decode(${xlsx.toString("base64")},'base64')`}).where(eq(commercialDocuments.id,id));
     await tx.insert(auditLog).values({actorId:viewer.id,action:"document.issued",detail:`${id} — ${reference} — ${reason.trim()}`});
+    // Customers see the issue in their job history and are emailed straight away (NOTE-1).
+    const label=document.kind==="invoice"?"Invoice":"Quotation";
+    const [event]=await tx.insert(jobEvents).values({jobId:job.id,actorId:viewer.id,actorName:viewer.name,audience:"customer",kind:"document",
+      body:`${label} ${reference} issued${previous?` (replaces ${previous})`:""}. Open Documents & files on your job to view or download it.`}).returning({id:jobEvents.id});
+    return queueJobActivity(tx,event.id);
   });
+  await deliverJobNotices(notices);
 }
 
 export async function reviseCommercialDocument(viewer:Viewer,id:string) {
