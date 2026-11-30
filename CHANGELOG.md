@@ -2,6 +2,12 @@
 
 Newest first. Each entry records what changed, where, and why, so work can continue in any tool (Claude, ChatGPT/Codex) or folder. For what is still to build, see [the feature backlog](docs/plans/feature-backlog.md).
 
+## Next.js security upgrade, 30 November 2026
+
+Upgraded Next.js from 16.4.1 to 16.4.6 (patch release), which fixes seven moderate advisories affecting 16.0.0–16.4.4. They cover cache leaks and poisoning with `use cache`, an SVG check bypass in image optimisation, cookie exposure on Edge routes, and response injection in self-hosted apps (GHSA-mfr8-8qww-v76h, GHSA-vc7v-qv4w-wrv8, GHSA-7qx7-33qx-rqx2, GHSA-f3mh-rxg3-f5g2, GHSA-pc58-hwjq-p385, GHSA-rhh4-g77r-r9qj, GHSA-vvgp-ww4w-46vf). Only `next` changed in `pnpm-lock.yaml`.
+
+Verified: TypeScript, the production build (no security stop), 194 unit tests and 30 browser checks: job updates, Ask Mias, security headers and the public website.
+
 ## Ask Mias memory, job update emails and account improvements, 29 November 2026
 
 Henry approved both [Ask Mias conversation and job updates](specs/ask-mias-conversation-and-job-updates.md) and [customer account improvements](specs/customer-account-improvements.md) on 29 November.
