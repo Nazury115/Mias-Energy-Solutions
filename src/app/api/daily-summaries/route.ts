@@ -3,10 +3,21 @@ import { sendDailySummaries } from "@/server/job-updates";
 
 export const dynamic = "force-dynamic";
 
-// For a hosting scheduler at launch: POST with "Authorization: Bearer <MIAS_CRON_SECRET>". Inert until the secret is set.
-export async function POST(request: Request) {
-  const secret = process.env.MIAS_CRON_SECRET;
-  const given = Buffer.from(request.headers.get("authorization") ?? ""), expected = Buffer.from(`Bearer ${secret}`);
-  if (!secret || given.length !== expected.length || !timingSafeEqual(given, expected)) return new Response(null, { status: 404 });
+// Vercel Cron calls GET with "Authorization: Bearer <CRON_SECRET>"; other schedulers can POST with MIAS_CRON_SECRET.
+// Inert (404) until one of the secrets is set.
+function authorized(request: Request) {
+  const given = Buffer.from(request.headers.get("authorization") ?? "");
+  return [process.env.CRON_SECRET, process.env.MIAS_CRON_SECRET].some(secret => {
+    if (!secret) return false;
+    const expected = Buffer.from(`Bearer ${secret}`);
+    return given.length === expected.length && timingSafeEqual(given, expected);
+  });
+}
+
+async function run(request: Request) {
+  if (!authorized(request)) return new Response(null, { status: 404 });
   return Response.json({ queued: await sendDailySummaries() }, { headers: { "Cache-Control": "no-store" } });
 }
+
+export const GET = run;
+export const POST = run;

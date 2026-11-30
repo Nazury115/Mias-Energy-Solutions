@@ -3,12 +3,14 @@ import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle, type PgliteDatabase } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
+import { drizzle as drizzlePostgres } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
 import * as schema from "./schema";
 
 export type Database = PgliteDatabase<typeof schema>;
 
 // Local development database: PostgreSQL (PGlite) stored in .data/pglite unless MIAS_DB_DIR says otherwise.
-// At launch this module switches to a hosted PostgreSQL connection; the rest of the app is unchanged.
+// When DATABASE_URL is set (the hosted site), this module connects to hosted PostgreSQL instead; the rest of the app is unchanged.
 export const databaseDir = () => path.resolve(process.env.MIAS_DB_DIR ?? path.join(process.cwd(), ".data", "pglite"));
 export const lockFile = () => path.join(path.dirname(databaseDir()), "pglite.lock");
 
@@ -38,9 +40,20 @@ async function open(): Promise<Database> {
   return db;
 }
 
+/**
+ * Hosted PostgreSQL (for example Supabase's transaction pooler). Migrations are applied before a release,
+ * not on every cold start. Prepared statements are off because the pooler shares connections.
+ */
+async function openHosted(url: string): Promise<Database> {
+  const client = postgres(url, { prepare: false, max: Number(process.env.MIAS_DB_POOL_SIZE ?? 3), idle_timeout: 20, connect_timeout: 15 });
+  // The query builder API is the same for both drivers; the type follows the local driver.
+  return drizzlePostgres({ client, schema }) as unknown as Database;
+}
+
 /** One shared connection per server process, surviving development hot reloads. */
 export function getDb(): Promise<Database> {
-  store.miasDatabase ??= open().catch(error => {
+  const hosted = process.env.DATABASE_URL?.trim();
+  store.miasDatabase ??= (hosted ? openHosted(hosted) : open()).catch(error => {
     store.miasDatabase = undefined;
     throw error;
   });

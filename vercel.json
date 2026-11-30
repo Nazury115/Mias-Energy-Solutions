@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "installCommand": "pnpm install --frozen-lockfile --ignore-scripts",
+  "buildCommand": "next build --webpack",
+  "regions": ["fra1"],
+  "crons": [{ "path": "/api/daily-summaries", "schedule": "0 16 * * *" }]
+}
